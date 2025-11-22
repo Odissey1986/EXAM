@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 # Импортируем настройки (Book импортируем позже, когда напишем)
-from database import SessionLocal, create_db  # , Book
+from database import SessionLocal, create_db, Book
 from parser import get_books_from_web
 
 app = FastAPI()
@@ -29,15 +29,27 @@ def get_db():
 
 
 @app.get("/")
-def home(request: Request):
+def home(request: Request, db: Session = Depends(get_db)):
+    all_books = db.query(Book).all()
+
     # Задача: Достать книги из БД и передать в шаблон
-    return templates.TemplateResponse("index.html", {"request": request, "books": []})
+    return templates.TemplateResponse("index.html", {"request": request, "books": all_books})
 
 
 @app.get("/load")
-def load_books():
+def load_books(db: Session = Depends(get_db)):
     # Задача: Спарсить и сохранить в БД
-    return "Здесь будет загрузка книг"
+    data = get_books_from_web()
+
+    for book in data:
+        new_book = Book(
+            title=book["title"],
+            price=book["price"]
+            )
+        db.add(new_book)
+
+    db.commit()
+    return RedirectResponse(url="/", status_code=303)
 
 
 if __name__ == "__main__":
